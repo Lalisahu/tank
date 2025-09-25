@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Tank Battle</title>
+  <style>
+    body {
+      margin: 0;
+      background: #222;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      background: radial-gradient(circle, #333, #111);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // Tank object (player)
+    const tank = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      w: 60,
+      h: 40,
+      speed: 4,
+    };
+
+    let bullets = [];
+    let enemies = [];
+    let explosions = [];
+    let score = 0;
+
+    // Controls
+    const keys = {};
+    window.addEventListener("keydown", (e) => (keys[e.key] = true));
+    window.addEventListener("keyup", (e) => (keys[e.key] = false));
+
+    // Mouse position
+    let mouseX = 0, mouseY = 0;
+    window.addEventListener("mousemove", (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    // Shoot bullets
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        const angle = Math.atan2(mouseY - tank.y, mouseX - tank.x);
+        bullets.push({
+          x: tank.x,
+          y: tank.y,
+          dx: Math.cos(angle) * 8,
+          dy: Math.sin(angle) * 8,
+        });
+      }
+    });
+
+    // Create enemies
+    function spawnEnemy() {
+      const side = Math.random() < 0.5 ? "horizontal" : "vertical";
+      let x, y;
+      if (side === "horizontal") {
+        x = Math.random() < 0.5 ? 0 : canvas.width;
+        y = Math.random() * canvas.height;
+      } else {
+        x = Math.random() * canvas.width;
+        y = Math.random() < 0.5 ? 0 : canvas.height;
+      }
+      enemies.push({ x, y, w: 50, h: 30, dx: (Math.random() - 0.5) * 2, dy: (Math.random() - 0.5) * 2 });
+    }
+
+    setInterval(spawnEnemy, 2000); // every 2 sec
+
+    // Explosion effect
+    function createExplosion(x, y) {
+      for (let i = 0; i < 20; i++) {
+        explosions.push({
+          x,
+          y,
+          dx: (Math.random() - 0.5) * 6,
+          dy: (Math.random() - 0.5) * 6,
+          life: 30
+        });
+      }
+    }
+
+    // Draw tank
+    function drawTank() {
+      ctx.save();
+      ctx.translate(tank.x, tank.y);
+
+      // Body
+      ctx.fillStyle = "#2ecc71";
+      ctx.fillRect(-tank.w / 2, -tank.h / 2, tank.w, tank.h);
+
+      // Turret
+      const angle = Math.atan2(mouseY - tank.y, mouseX - tank.x);
+      ctx.rotate(angle);
+      ctx.fillStyle = "#27ae60";
+      ctx.fillRect(0, -5, 50, 10);
+
+      ctx.restore();
+    }
+
+    // Draw bullets
+    function drawBullets() {
+      ctx.fillStyle = "yellow";
+      bullets.forEach((b, i) => {
+        b.x += b.dx;
+        b.y += b.dy;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Remove offscreen bullets
+        if (b.x < 0 || b.y < 0 || b.x > canvas.width || b.y > canvas.height) {
+          bullets.splice(i, 1);
+        }
+      });
+    }
+
+    // Draw enemies
+    function drawEnemies() {
+      ctx.fillStyle = "red";
+      enemies.forEach((en, ei) => {
+        en.x += en.dx;
+        en.y += en.dy;
+        ctx.fillRect(en.x - en.w / 2, en.y - en.h / 2, en.w, en.h);
+
+        // Collision with bullets
+        bullets.forEach((b, bi) => {
+          if (b.x > en.x - en.w / 2 && b.x < en.x + en.w / 2 &&
+              b.y > en.y - en.h / 2 && b.y < en.y + en.h / 2) {
+            bullets.splice(bi, 1);
+            enemies.splice(ei, 1);
+            createExplosion(en.x, en.y);
+            score += 10;
+          }
+        });
+      });
+    }
+
+    // Draw explosions
+    function drawExplosions() {
+      explosions.forEach((ex, i) => {
+        ctx.fillStyle = `rgba(255,165,0,${ex.life / 30})`;
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ex.x += ex.dx;
+        ex.y += ex.dy;
+        ex.life--;
+        if (ex.life <= 0) explosions.splice(i, 1);
+      });
+    }
+
+    // Draw score
+    function drawScore() {
+      ctx.fillStyle = "white";
+      ctx.font = "20px Arial";
+      ctx.fillText("Score: " + score, 20, 30);
+    }
+
+    function update() {
+      // Tank movement
+      if (keys["ArrowUp"]) tank.y -= tank.speed;
+      if (keys["ArrowDown"]) tank.y += tank.speed;
+      if (keys["ArrowLeft"]) tank.x -= tank.speed;
+      if (keys["ArrowRight"]) tank.x += tank.speed;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawTank();
+      drawBullets();
+      drawEnemies();
+      drawExplosions();
+      drawScore();
+
+      requestAnimationFrame(update);
+    }
+
+    update();
+  </script>
+</body>
+</html>
